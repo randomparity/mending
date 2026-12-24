@@ -91,12 +91,12 @@ def draw_right_panel(
             strict = data.get("strict", score)
 
             max_name_width = name_col_width - scale(2)
-            while (
-                name
-                and draw.textlength(name + "\u2026", font=font_row) > max_name_width
-            ):
-                name = name[:-1]
             if draw.textlength(name, font=font_row) > max_name_width:
+                while (
+                    name
+                    and draw.textlength(name + "\u2026", font=font_row) > max_name_width
+                ):
+                    name = name[:-1]
                 name = name.rstrip() + "\u2026"
 
             draw.text((name_col_x, text_y), name, fill=TEXT, font=font_row)

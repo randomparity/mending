@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 import desloppify.app.output.scorecard_parts.draw as scorecard_draw_mod
+from desloppify.app.output.scorecard_parts.theme import scale
 
 
 class _FakeDraw:
@@ -54,3 +57,51 @@ def test_draw_vertical_rule_with_ornament_draws_two_segments_and_center_mark():
     assert fill == "orn"
     assert points[0][0] == 25
     assert points[2][0] == 25
+
+
+class _FakeTextDraw(_FakeDraw):
+    """Fixed-width text: 26 characters exactly fill the name column."""
+
+    char_width = scale(130) // 26
+
+    def __init__(self):
+        super().__init__()
+        self.texts: list[str] = []
+
+    def rounded_rectangle(self, box, **_kwargs):
+        pass
+
+    def textlength(self, text, font=None):
+        return len(text) * self.char_width
+
+    def textbbox(self, xy, text, font=None):
+        return (0, 0, self.textlength(text), 10)
+
+    def text(self, xy, text, fill=None, font=None):
+        self.texts.append(text)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("a" * 26, "a" * 26),
+        ("a" * 27, "a" * 25 + "\u2026"),
+        ("a" * 24 + " bcd", "a" * 24 + "\u2026"),
+    ],
+    ids=["exact-fit-unchanged", "overflow-gets-ellipsis", "no-space-before-ellipsis"],
+)
+def test_draw_right_panel_marks_only_truncated_names(monkeypatch, name, expected):
+    monkeypatch.setattr(scorecard_draw_mod, "load_font", lambda *_a, **_k: None)
+    draw = _FakeTextDraw()
+
+    scorecard_draw_mod.draw_right_panel(
+        draw,
+        [(name, {"score": 90})],
+        row_h=scale(20),
+        table_x1=0,
+        table_x2=scale(500),
+        table_top=0,
+        table_bot=scale(150),
+    )
+
+    assert draw.texts[0] == expected
